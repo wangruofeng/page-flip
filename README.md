@@ -1,5 +1,7 @@
 # PageFlip · 可复用的翻页动效
 
+> 🌐 在线体验：<https://blog.wangruofeng007.com/page-flip/>
+
 从 [sketchbook](https://github.com/MengTo/sketchbook) 项目里抽取出来的「翻页」效果，封装成一个**无依赖、无构建**的原生 JS 类。
 
 翻动的叶子不是铰链上的一块平板，而是一串嵌套的细条（strip）——它们的切线扫过一段弧，
