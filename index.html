@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageFlip · 翻页组件演示</title>
+<link rel="stylesheet" href="page-flip.css">
+<style>
+  :root{
+    --paper:#ece7dc; --ink:#2b2721; --ink-soft:rgba(43,39,33,.58); --ink-faint:rgba(43,39,33,.36);
+    --hairline:rgba(43,39,33,.14); --earth:#9a6a3e;
+    --font:'Newsreader',Georgia,'Times New Roman',serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:var(--font);background:var(--paper);color:var(--ink);
+    -webkit-font-smoothing:antialiased;min-height:100vh;
+    background-image:linear-gradient(180deg,#f1ece1 0%,var(--paper) 40%);
+  }
+  header{
+    text-align:center;padding:34px 16px 8px;
+  }
+  header h1{font-family:'Instrument Serif','New York',Georgia,serif;font-weight:400;font-size:30px;margin:0 0 4px}
+  header p{margin:0;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint)}
+
+  main{max-width:1000px;margin:0 auto;padding:18px 16px 80px}
+
+  .toolbar{
+    display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:center;
+    margin-bottom:22px;font-size:13px;color:var(--ink-soft);
+  }
+  .toolbar label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  .toolbar .nav{display:inline-flex;align-items:center;gap:8px}
+  .toolbar button{
+    font:inherit;border:1px solid var(--hairline);background:rgba(255,252,244,.7);
+    color:var(--ink);padding:5px 12px;border-radius:999px;cursor:pointer;
+  }
+  .toolbar button:hover{background:#fff}
+  .toolbar .idx{font-variant-numeric:tabular-nums;min-width:56px;text-align:center;color:var(--ink)}
+  .toolbar .sep{width:1px;height:18px;background:var(--hairline)}
+
+  /* 宿主容器：PageFlip 会在里面生成 .pf-wrap */
+  .host{width:100%;max-width:900px;margin:0 auto}
+
+  .plates{margin:42px auto 0;max-width:640px;border-top:1px solid var(--hairline)}
+  .plate{
+    display:grid;grid-template-columns:2.4em 1fr auto;gap:14px;align-items:baseline;
+    width:100%;padding:12px 4px;border:0;border-bottom:1px solid var(--hairline);
+    background:transparent;text-align:left;cursor:pointer;color:inherit;font:inherit;
+    transition:background-color .2s,padding-left .2s;
+  }
+  .plate:hover,.plate[aria-current="true"]{background:rgba(255,252,244,.55);padding-left:10px}
+  .plate .n{font-size:12px;color:var(--ink-faint)}
+  .plate .t{font-family:'Instrument Serif',Georgia,serif;font-size:18px}
+  .plate .p{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}
+  .plate[aria-current="true"] .p{color:var(--earth)}
+</style>
+</head>
+<body>
+  <header>
+    <h1>PageFlip</h1>
+    <p>可复用的翻页动效 · 原生 JS + CSS</p>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <label><input type="checkbox" id="cLoupe"> 放大镜</label>
+      <label><input type="checkbox" id="cParallax"> 视差倾斜</label>
+      <label><input type="checkbox" id="cIntro"> 开场翻页</label>
+      <span class="sep"></span>
+      <div class="nav">
+        <button id="bPrev">‹ 上一页</button>
+        <span class="idx" id="idxRead">1 / 9</span>
+        <button id="bNext">下一页 ›</button>
+      </div>
+    </div>
+
+    <!-- PageFlip 挂载点 -->
+    <div id="host" class="host"></div>
+
+    <nav class="plates" id="plates" aria-label="plates"></nav>
+  </main>
+
+  <script src="page-flip.js"></script>
+  <script>
+    // demo 自带的示例图（位于本目录 images/，共 9 张跨页）
+    const PAGES = [
+      { src:'images/marina-bay-sands.png',   title:'Marina Bay Sands',          place:'Bayfront' },
+      { src:'images/gardens-by-the-bay.png', title:'Gardens by the Bay',        place:'Supertree Grove' },
+      { src:'images/merlion.png',            title:'The Merlion',               place:'Merlion Park' },
+      { src:'images/buddha-tooth.png',       title:'Buddha Tooth Relic Temple', place:'Chinatown' },
+      { src:'images/joo-chiat.png',          title:'Joo Chiat Shophouses',      place:'Katong' },
+      { src:'images/lau-pa-sat.png',         title:'Lau Pa Sat',                place:'Raffles Quay' },
+      { src:'images/marina-bay-skyline.png', title:'Marina Bay Skyline',        place:'The Bay' },
+      { src:'images/singapore-river.png',    title:'Singapore River',           place:'Boat Quay' },
+      { src:'images/botanic-gardens.png',    title:'Botanic Gardens',           place:'Tanglin' },
+    ];
+
+    const Q = new URLSearchParams(location.search);
+    const host = document.getElementById('host');
+    const idxRead = document.getElementById('idxRead');
+    const platesBox = document.getElementById('plates');
+
+    // plates 索引：演示 goTo(i)
+    PAGES.forEach((p, i) => {
+      const b = document.createElement('button');
+      b.className = 'plate';
+      b.innerHTML = '<span class="n"></span><span class="t"></span><span class="p"></span>';
+      b.querySelector('.n').textContent = String(i + 1).padStart(2, '0');
+      b.querySelector('.t').textContent = p.title;
+      b.querySelector('.p').textContent = p.place;
+      b.addEventListener('click', () => book && book.goTo(i));
+      platesBox.appendChild(b);
+    });
+
+    const cLoupe = document.getElementById('cLoupe');
+    const cParallax = document.getElementById('cParallax');
+    const cIntro = document.getElementById('cIntro');
+
+    // query 预置：?loupe ?parallax ?intro ?reduced
+    cLoupe.checked = Q.has('loupe');
+    cParallax.checked = Q.has('parallax');
+    cIntro.checked = Q.has('intro') && !Q.has('nointro');
+
+    let book = null;
+    function markPlates(i) {
+      [...platesBox.children].forEach((b, k) => b.setAttribute('aria-current', k === i ? 'true' : 'false'));
+    }
+    function build() {
+      if (book) book.destroy();
+      book = new PageFlip(host, {
+        pages: PAGES,
+        captions: PAGES.map(p => p.title),
+        hint: '拖动书页翻页 · 左右方向键 · 拖动放大镜穿过书页',
+        loop: true,
+        keyboard: true,
+        loupe: cLoupe.checked,
+        parallax: cParallax.checked,
+        intro: cIntro.checked,
+        reducedMotion: Q.has('reduced') ? true : 'auto',
+        onChange: (i) => {
+          idxRead.textContent = (i + 1) + ' / ' + PAGES.length;
+          markPlates(i);
+        },
+      });
+      idxRead.textContent = (book.getIndex() + 1) + ' / ' + PAGES.length;
+      markPlates(book.getIndex());
+    }
+
+    // 切换增强项时重建（演示用；生产里也可调用 enableLoupe / enableParallax 运行时切换）
+    [cLoupe, cParallax, cIntro].forEach(c => c.addEventListener('change', build));
+    document.getElementById('bPrev').addEventListener('click', () => book && book.prev());
+    document.getElementById('bNext').addEventListener('click', () => book && book.next());
+
+    build();
+  </script>
+</body>
+</html>

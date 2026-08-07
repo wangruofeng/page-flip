@@ -1,0 +1,34 @@
+{
+  "name": "page-flip",
+  "version": "1.0.0",
+  "description": "可复用的翻页动效 —— 无依赖、无构建的原生 JS 类。叶子沿宽度方向真正弯起来，像纸那样弯，而不是像门那样转。",
+  "main": "page-flip.js",
+  "license": "MIT",
+  "author": {
+    "name": "wangruofeng",
+    "url": "https://github.com/wangruofeng"
+  },
+  "homepage": "https://github.com/wangruofeng/page-flip",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wangruofeng/page-flip.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wangruofeng/page-flip/issues"
+  },
+  "files": [
+    "page-flip.js",
+    "page-flip.css"
+  ],
+  "keywords": [
+    "page-flip",
+    "flipbook",
+    "book",
+    "turn-page",
+    "animation",
+    "css3d",
+    "vanilla-js",
+    "no-dependencies",
+    "no-build"
+  ]
+}

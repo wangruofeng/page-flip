@@ -1,0 +1,253 @@
+/* =====================================================================
+   PageFlip — 把"翻页"从 sketchbook 里抽出来的独立样式表。
+   无依赖、无构建。所有类名以 pf- 命名空间，所有自定义属性以 --pf- 命名空间，
+   方便丢进任意项目而不与既有样式冲突。
+
+   视觉与 index.html 保持一致：弯页是一串嵌套细条（.pf-strip）构成的弯曲纸面，
+   逐 strip 计算 tangent，再叠 shading 渐变与 specular 高光；书下方有三层
+   contact shadow，抬起时（--pf-shade 增大）阴影减弱。
+   ===================================================================== */
+
+/* ---------------- 容器骨架 ---------------- */
+/* .pf-wrap 是类自己创建并管理的根，挂进用户传入的 container */
+.pf-wrap{display:grid;justify-items:center;gap:20px;width:100%;position:relative;z-index:2}
+.pf-wrap,.pf-wrap *{-webkit-user-select:none;-moz-user-select:none;user-select:none}
+.pf-wrap img{-webkit-user-drag:none;user-drag:none}
+
+.pf-stage{
+  display:flex;align-items:center;justify-content:center;width:100%;
+  position:relative;
+  touch-action:pan-y;
+}
+.pf-stage:focus{outline:none}
+.pf-arrow{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;padding:6px 2px;
+  border:0;background:transparent;color:#2b2721;opacity:.36;cursor:pointer;
+  transition:color .2s,opacity .2s;
+  -webkit-tap-highlight-color:transparent;z-index:8;
+}
+.pf-arrow:hover{color:#2b2721;opacity:1}
+.pf-arrow:disabled{opacity:.18;cursor:default}
+
+/* .pf-3d 是书自己的未变形画框：放大镜放在这里（桌上），只有 .pf-tilt 在下面倾斜/缩放 */
+.pf-3d{
+  position:relative;flex:1 1;min-width:0;max-width:var(--pf-maxw,900px);
+  perspective:1750px;perspective-origin:50% 46%;
+}
+.pf-tilt{
+  position:relative;
+  transform-style:preserve-3d;
+  transform:rotateX(var(--pf-rx,0deg)) rotateY(var(--pf-ry,0deg)) scale(var(--pf-zoom,1));
+  will-change:transform;
+}
+.pf-book{position:relative;width:100%;aspect-ratio:var(--pf-ar,1760/1240);transform-style:preserve-3d;z-index:1}
+
+/* 书放在桌面上，投影是底下的一摊软阴影——没有盒子、没有边，只有渐隐。
+   三层都在自身边界内就淡到 0；叶子腾空时（--pf-shade）一起减弱。 */
+.pf-cast{position:absolute;pointer-events:none;z-index:0}
+.pf-cast.ambient{
+  left:5%;right:5%;top:27%;bottom:2%;
+  background:radial-gradient(50% 50% at 50% 58%,
+    rgba(58,44,26,.34) 0%,rgba(58,44,26,.19) 40%,rgba(58,44,26,0) 74%);
+  filter:blur(26px);
+  opacity:calc(1 - var(--pf-shade,0) * .42);
+}
+.pf-cast.contact{
+  left:9%;right:9%;top:62%;bottom:10%;
+  background:radial-gradient(50% 44% at 50% 42%,
+    rgba(44,32,14,.40) 0%,rgba(44,32,14,.17) 48%,rgba(44,32,14,0) 78%);
+  filter:blur(11px);
+  opacity:calc(1 - var(--pf-shade,0) * .5);
+}
+.pf-cast.hair{
+  left:12%;right:12%;top:70%;bottom:17%;
+  background:radial-gradient(50% 52% at 50% 40%,
+    rgba(40,28,10,.34) 0%,rgba(40,28,10,0) 76%);
+  filter:blur(4px);
+  opacity:calc(1 - var(--pf-shade,0) * .62);
+}
+.pf-full{position:absolute;inset:0}
+.pf-full img{width:100%;height:auto;display:block}
+.pf-half{position:absolute;top:0;bottom:0;width:50%;overflow-x:clip;overflow-y:visible}
+.pf-half.left{left:0}
+.pf-half.right{left:50%}
+.pf-half-img{width:200%;max-width:none;height:auto;display:block}
+.pf-half-img.right{margin-left:-100%}
+/* 抬起的叶子投到下方书页上的阴影 */
+.pf-gutter{
+  position:absolute;top:var(--pf-pg,21.8%);bottom:var(--pf-pg,21.8%);width:46%;
+  pointer-events:none;opacity:calc(var(--pf-shade,0) * .62);
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 5.2%,#000 94.8%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0,#000 5.2%,#000 94.8%,transparent 100%);
+}
+.pf-gutter.left{right:0;background:linear-gradient(270deg,rgba(52,38,20,.30),rgba(52,38,20,0) 82%)}
+.pf-gutter.right{left:0;background:linear-gradient(90deg,rgba(52,38,20,.24),rgba(52,38,20,0) 82%)}
+
+/* ---- 翻动的叶子：嵌套细条拼出弯曲纸面 ---- */
+.pf-curl{
+  position:absolute;top:0;height:100%;
+  width:calc(var(--pf-bw,0px) * var(--pf-span));
+  transform-style:preserve-3d;z-index:6;
+}
+.pf-curl.next{left:50%;transform-origin:left center;transform:rotateY(calc(-1 * var(--pf-tt,0deg)))}
+.pf-curl.prev{right:50%;transform-origin:right center;transform:rotateY(var(--pf-tt,0deg))}
+.pf-strip{
+  position:absolute;top:0;height:100%;
+  width:calc(var(--pf-bw,0px) * var(--pf-span) / var(--pf-n));
+  transform-style:preserve-3d;
+}
+.pf-curl.next .pf-strip{transform-origin:left center}
+.pf-curl.prev .pf-strip{transform-origin:right center}
+.pf-curl.next>.pf-strip{left:0}
+.pf-curl.prev>.pf-strip{right:0;left:auto}
+.pf-curl.next .pf-strip .pf-strip{left:100%;transform:rotateY(var(--pf-td,0deg))}
+.pf-curl.prev .pf-strip .pf-strip{right:100%;transform:rotateY(calc(-1 * var(--pf-td,0deg)))}
+.pf-face{
+  position:absolute;top:0;bottom:0;left:0;right:-1.1px;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  background-repeat:no-repeat;background-size:var(--pf-bw,0px) auto;
+}
+.pf-face.back{transform:rotateY(180deg)}
+.pf-face .pf-sh,.pf-face .pf-gl{
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 5.2%,#000 94.8%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0,#000 5.2%,#000 94.8%,transparent 100%);
+}
+.pf-strip.edge .pf-face .pf-sh,.pf-strip.edge .pf-face .pf-gl{
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 9%,#000 91%,transparent 100%),var(--pf-hf);
+  mask-image:linear-gradient(180deg,transparent 0,#000 9%,#000 91%,transparent 100%),var(--pf-hf);
+  -webkit-mask-composite:source-in;mask-composite:intersect;
+}
+.pf-curl.next .pf-strip.edge .pf-face.front,.pf-curl.prev .pf-strip.edge .pf-face.back{
+  --pf-hf:linear-gradient(90deg,#000 0 22%,transparent 96%);
+}
+.pf-curl.next .pf-strip.edge .pf-face.back,.pf-curl.prev .pf-strip.edge .pf-face.front{
+  --pf-hf:linear-gradient(270deg,#000 0 22%,transparent 96%);
+}
+.pf-face .pf-sh{position:absolute;left:0;right:0;top:var(--pf-pg,21.8%);bottom:var(--pf-pg,21.8%);pointer-events:none}
+.pf-curl.next .pf-face.front .pf-sh,.pf-curl.prev .pf-face.back .pf-sh{
+  background:linear-gradient(90deg,rgba(58,43,20,var(--pf-a1,0)),rgba(58,43,20,var(--pf-a2,0)));
+}
+.pf-curl.next .pf-face.back .pf-sh,.pf-curl.prev .pf-face.front .pf-sh{
+  background:linear-gradient(90deg,rgba(58,43,20,var(--pf-a2,0)),rgba(58,43,20,var(--pf-a1,0)));
+}
+.pf-face .pf-gl{
+  position:absolute;left:0;right:0;top:var(--pf-pg,21.8%);bottom:var(--pf-pg,21.8%);
+  pointer-events:none;background:#fffaf0;
+  opacity:calc(var(--pf-shade,0) * var(--pf-lit,1) * var(--pf-lit,1) * .20);
+}
+
+/* ---- 点击区（左右半页） ---- */
+.pf-zone{position:absolute;top:0;bottom:0;border:0;background:transparent;cursor:grab;z-index:60;-webkit-tap-highlight-color:transparent}
+.pf-zone:active{cursor:grabbing}
+.pf-zone.prev{left:0;width:50%}
+.pf-zone.next{right:0;width:50%}
+
+/* ---- 可选：标题交叉淡入 ---- */
+.pf-captions{display:grid;justify-items:center}
+.pf-captions>*{grid-area:1/1;margin:0}
+.pf-caption{font-size:13px;letter-spacing:.24em;text-transform:uppercase;color:#2b2721;opacity:.58;
+  animation:pf-cap-in .5s ease both}
+.pf-caption.live{animation:none}
+@keyframes pf-cap-in{0%{opacity:0}}
+
+/* ---- 可选：操作提示 ---- */
+.pf-hint{
+  margin:0;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#2b2721;opacity:.36;
+  transition:opacity .4s ease;
+}
+.pf-hint.gone{opacity:0}
+
+/* ---- 开场翻页的方向模糊（intro 开启时类会注入 <filter> 并切 intro/b2 类） ---- */
+.pf-wrap.intro .pf-full img,.pf-wrap.intro .pf-half-img{filter:var(--pf-mblur-1)}
+.pf-wrap.intro.b2 .pf-full img,.pf-wrap.intro.b2 .pf-half-img{filter:var(--pf-mblur-2)}
+.pf-wrap.intro .pf-caption{animation:none}
+
+/* =====================================================================
+   可选增强：放大镜（loupe）。默认不启用；启用时由 JS 注入 DOM。
+   一支真正放在书上的放大镜：拖动它穿过书页，它会留在你放下的地方。
+   ===================================================================== */
+.pf-loupe{
+  position:absolute;left:0;top:0;
+  width:var(--pf-lr,270px);height:var(--pf-lr,270px);
+  pointer-events:none;z-index:80;opacity:0;
+  transition:opacity .25s ease;
+  will-change:transform;
+}
+.pf-loupe.on{opacity:1}
+.pf-loupe.held .pf-ring{cursor:grabbing}
+.pf-loupe .pf-ring{
+  position:absolute;inset:0;border-radius:50%;
+  pointer-events:auto;cursor:grab;
+  padding:calc(var(--pf-lr,270px) * .058);
+  box-shadow:
+    0 1px 2px rgba(58,44,26,.30),
+    0 10px 18px rgba(58,44,26,.24),
+    0 26px 40px rgba(58,44,26,.20),
+    0 48px 66px rgba(58,44,26,.13);
+}
+/* 镜框是个环，所以玻璃真的是透空的 */
+.pf-loupe .pf-ring:before{
+  content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:linear-gradient(146deg,
+    #fdf7e9 0%,#e6d7b4 14%,#b69d70 32%,#7d6740 50%,
+    #cdbb92 66%,#f4ead3 80%,#9b8459 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.8),
+    inset 0 -2px 3px rgba(70,52,26,.5);
+  -webkit-mask-image:radial-gradient(circle closest-side at 50% 50%,transparent 0 88.2%,#000 89.8% 100%);
+  mask-image:radial-gradient(circle closest-side at 50% 50%,transparent 0 88.2%,#000 89.8% 100%);
+}
+/* 手柄，画在镜框之前，让环盖住它的内端 */
+.pf-loupe .pf-grip{
+  position:absolute;left:50%;top:50%;
+  width:calc(var(--pf-lr,270px) * .74);height:calc(var(--pf-lr,270px) * .125);
+  transform-origin:0 50%;
+  transform:rotate(40deg) translate(calc(var(--pf-lr,270px) * .33),-50%);
+  border-radius:calc(var(--pf-lr,270px) * .06);
+  pointer-events:auto;cursor:grab;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.46) 0 13%,rgba(255,255,255,0) 44%,
+                    rgba(0,0,0,.26) 100%),
+    linear-gradient(90deg,#d9bd82 0 14%,#a9884e 14% 20%,#6d4c2b 20% 62%,
+                    #5a3d22 62% 92%,#7a563180 92% 100%);
+  box-shadow:0 8px 15px rgba(58,44,26,.26),0 18px 26px rgba(58,44,26,.14);
+}
+.pf-lens{
+  position:relative;display:block;width:100%;height:100%;border-radius:50%;
+  background-repeat:no-repeat;overflow:hidden;
+  box-shadow:
+    inset 0 0 0 1px rgba(52,40,22,.55),
+    inset 0 4px 12px rgba(40,30,14,.28),
+    inset 0 -7px 16px rgba(255,250,240,.14);
+}
+.pf-lens .pf-mag{display:none}
+/* 书的第二份拷贝，放在玻璃旁、tilt 之外，按玻璃下方的页点缩放 */
+.pf-zoomwrap{
+  position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;
+  opacity:0;
+}
+.pf-zoominner{position:absolute;inset:0;transform-origin:0 0}
+.pf-lens:before,.pf-lens:after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.pf-lens:before{z-index:1}
+.pf-lens:after{z-index:2}
+/* 玻璃向边缘弯曲并变暗，带一点色边 */
+.pf-lens:before{
+  background:radial-gradient(circle at 50% 50%,
+    rgba(0,0,0,0) 54%,rgba(58,44,26,.10) 76%,rgba(46,34,16,.34) 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(130,162,196,.26),
+    inset 0 0 0 4px rgba(206,158,112,.15);
+}
+/* 穹顶高光：一大块镜面反射 + 对侧一弯细月牙 */
+.pf-lens:after{
+  background:
+    radial-gradient(36% 26% at 29% 19%,rgba(255,255,255,.30),rgba(255,255,255,0) 76%),
+    radial-gradient(24% 16% at 74% 86%,rgba(255,255,255,.12),rgba(255,255,255,0) 80%),
+    linear-gradient(150deg,rgba(255,255,255,.06) 0 18%,rgba(255,255,255,0) 42%);
+}
+
+/* 触屏设备没有光标可拖放大镜：隐藏，书退化为点击翻页 */
+@media (pointer:coarse){.pf-loupe{display:none}}
+
+/* 尊重系统的减少动效偏好：不开场，翻页瞬切 */
+@media (prefers-reduced-motion:reduce){.pf-hint{transition:none}}
